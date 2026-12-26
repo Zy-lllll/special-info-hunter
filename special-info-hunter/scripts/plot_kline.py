@@ -5,6 +5,7 @@
 用法：
   python plot_kline.py --dir ./research_data/300308 --name "中际旭创（300308）" --code 300308 \
       --mark "2026-07-30:H 股上市（980 港元）\n同日公告大股东套现 31.6 亿"
+  python plot_kline.py --dir ./research_data/002594 --name "比亚迪（002594）" --theme paper   # V10 暖纸底 #f3e3c0
 依赖：pandas + matplotlib + 一个中文字体（Windows 微软雅黑 / macOS 苹方 / Linux Noto CJK）。
 """
 import argparse
@@ -31,6 +32,7 @@ def main():
     ap.add_argument("--name", default=None, help="标题里的公司名 + 代码，如 中际旭创（300308）；默认用 --code")
     ap.add_argument("--code", default=None, help="文件名里的代码；默认取目录名")
     ap.add_argument("--mark", action="append", default=[], help="日 K 额外标注，格式 YYYY-MM-DD:文本（可多次，\\n 换行）")
+    ap.add_argument("--theme", choices=["dark", "paper"], default="dark", help="配色：dark 深黑底（默认，V1–V9）/ paper 暖纸底 #f3e3c0（V10 暖黄纸界面）")
     args = ap.parse_args()
 
     try:
@@ -71,7 +73,15 @@ def main():
     if len(df) < 5:
         sys.exit("daily_qfq.csv 行数太少，无法画 K 线")
     df["date"] = pd.to_datetime(df["date"])
-    UP, DN, BG, FG, GRID = "#ef4444", "#22c55e", "#0d1117", "#e6edf3", "#30363d"
+    if args.theme == "paper":
+        UP, DN, BG, FG, GRID, SUB = "#dc2626", "#15803d", "#f3e3c0", "#1f1a14", "#d9c69a", "#6b5b45"
+        GOLD, HI_TXT, RED_TXT, RED_ARROW = "#b45309", "#b45309", "#b91c1c", "#b91c1c"
+        BLUE_TXT, BLUE_ARROW = "#1d4ed8", "#1e40af"
+    else:
+        UP, DN, BG, FG, GRID, SUB = "#ef4444", "#22c55e", "#0d1117", "#e6edf3", "#30363d", "#9ca3af"
+        GOLD, HI_TXT, RED_TXT, RED_ARROW = "#facc15", "#fde68a", "#fca5a5", "#f87171"
+        BLUE_TXT, BLUE_ARROW = "#93c5fd", "#60a5fa"
+    BB = dict(boxstyle="round,pad=0.28", facecolor=BG, edgecolor="none", alpha=0.82)
 
     def candles(ax, d, w=0.66):
         for i, r in enumerate(d.itertuples(index=False)):
@@ -85,9 +95,9 @@ def main():
         fig.patch.set_facecolor(BG)
         ax.set_facecolor(BG)
         ax.set_title(title, color=FG, fontproperties=FONT_B, fontsize=20, pad=44)
-        ax.text(0.5, 1.012, subtitle, transform=ax.transAxes, ha="center", va="bottom", color="#9ca3af", fontproperties=FONT, fontsize=12)
+        ax.text(0.5, 1.012, subtitle, transform=ax.transAxes, ha="center", va="bottom", color=SUB, fontproperties=FONT, fontsize=12)
         ax.grid(True, which="major", color=GRID, linewidth=0.6, alpha=0.7)
-        ax.tick_params(colors="#9ca3af")
+        ax.tick_params(colors=SUB)
         for s in ax.spines.values():
             s.set_color(GRID)
 
@@ -112,22 +122,22 @@ def main():
     ratio_txt = f"（≈{ratio:.0f} 倍）" if d_hi.date > d_lo.date else ""
     lo_txt_y = w_lo.low * 3.4 if use_log else w_lo.low + (w_hi.high - w_lo.low) * 0.16
     ax.annotate(f"{d_lo.date:%Y-%m-%d}\n低 {d_lo.low:.2f}", xy=(lo_i, w_lo.low),
-                xytext=(lo_i + max(int(n * 0.015), 4), lo_txt_y), color=FG, fontproperties=FONT, fontsize=13,
-                arrowprops=dict(arrowstyle="->", color="#facc15", lw=1.6))
+                xytext=(lo_i + max(int(n * 0.015), 4), lo_txt_y), color=FG, fontproperties=FONT, fontsize=13, bbox=BB,
+                arrowprops=dict(arrowstyle="->", color=GOLD, lw=1.6))
     hi_txt_y = w_hi.high * 0.52 if use_log else w_hi.high - (w_hi.high - w_lo.low) * 0.16
     ax.annotate(f"{d_hi.date:%Y-%m-%d}\n高 {d_hi.high:.2f}{ratio_txt}", xy=(hi_i, w_hi.high),
-                xytext=(max(hi_i - int(n * 0.24), 0), hi_txt_y), color="#fde68a", fontproperties=FONT_B, fontsize=15,
-                arrowprops=dict(arrowstyle="->", color="#facc15", lw=1.8))
+                xytext=(max(hi_i - int(n * 0.24), 0), hi_txt_y), color=HI_TXT, fontproperties=FONT_B, fontsize=15, bbox=BB,
+                arrowprops=dict(arrowstyle="->", color=GOLD, lw=1.8))
     ax.annotate(f"{d_last.date:%Y-%m-%d}\n{d_last.close:.2f}", xy=(n - 1, w_last.close),
                 xytext=(max(n - int(n * 0.085), 0), w_last.close * 0.32 if use_log else w_last.close - (w_hi.high - w_lo.low) * 0.14),
-                color="#fca5a5", fontproperties=FONT, fontsize=13,
-                arrowprops=dict(arrowstyle="->", color="#f87171", lw=1.5))
+                color=RED_TXT, fontproperties=FONT, fontsize=13, bbox=BB,
+                arrowprops=dict(arrowstyle="->", color=RED_ARROW, lw=1.5))
     style(ax, f"{title_name} 前复权周 K · {d_first.date:%Y-%m-%d} → {d_last.date:%Y-%m-%d}",
           f"数据：daily_qfq.csv（前复权{'，对数坐标' if use_log else ''}）｜低 {d_lo.low:.2f}（{d_lo.date:%Y-%m-%d}）→ 高 {d_hi.high:.2f}（{d_hi.date:%Y-%m-%d}）{('≈ ' + format(ratio, '.0f') + ' 倍') if ratio_txt else ''}｜最新 {d_last.close:.2f}")
     step = max(1, n // 10)
     ax.set_xticks(range(0, n, step))
     ax.set_xticklabels([wk.loc[i, "date"].strftime("%Y-%m") for i in range(0, n, step)], fontproperties=FONT)
-    ax.set_ylabel(f"价格（元，前复权{'，对数' if use_log else ''}）", color="#9ca3af", fontproperties=FONT)
+    ax.set_ylabel(f"价格（元，前复权{'，对数' if use_log else ''}）", color=SUB, fontproperties=FONT)
     fig.tight_layout()
     p1 = out / f"kline_{code}_weekly.png"
     fig.savefig(p1, facecolor=BG, bbox_inches="tight")
@@ -150,13 +160,13 @@ def main():
     pad_hi = hi_r.high * 1.15
     ax.set_ylim(pad_lo, pad_hi)
     ax.annotate(f"{hi_r.date:%Y-%m-%d} 高 {hi_r.high:.2f}（区间最高）", xy=(hi_i, hi_r.high),
-                xytext=(max(hi_i - int(m * 0.22), 0), hi_r.high * 1.04), color="#fde68a", fontproperties=FONT_B, fontsize=14,
-                arrowprops=dict(arrowstyle="->", color="#facc15", lw=1.8))
+                xytext=(max(hi_i - int(m * 0.22), 0), hi_r.high * 1.04), color=HI_TXT, fontproperties=FONT_B, fontsize=14, bbox=BB,
+                arrowprops=dict(arrowstyle="->", color=GOLD, lw=1.8))
     dd = last_r.close / hi_r.high - 1
     last_head = f"{last_r.date:%Y-%m-%d} 收 {last_r.close:.2f}" + (f"\n自高点回撤 {dd:+.1%}" if dd < 0 else "")
     ax.annotate(last_head, xy=(m - 1, last_r.close),
-                xytext=(max(m - int(m * 0.42), 0), pad_lo + (pad_hi - pad_lo) * 0.028), color="#fca5a5", fontproperties=FONT, fontsize=13,
-                arrowprops=dict(arrowstyle="->", color="#f87171", lw=1.5))
+                xytext=(max(m - int(m * 0.42), 0), pad_lo + (pad_hi - pad_lo) * 0.028), color=RED_TXT, fontproperties=FONT, fontsize=13, bbox=BB,
+                arrowprops=dict(arrowstyle="->", color=RED_ARROW, lw=1.5))
     for k, spec in enumerate(args.mark):
         if ":" not in spec:
             print(f"跳过无效 --mark：{spec}（格式 YYYY-MM-DD:文本）", file=sys.stderr)
@@ -172,14 +182,14 @@ def main():
         y = d.loc[i, "high"]
         tx = min(i + max(int(m * 0.025), 3), m - 1) if k % 2 == 0 else max(i - int(m * 0.30), 0)
         ax.annotate(txt, xy=(i, y), xytext=(tx, pad_lo + (pad_hi - pad_lo) * (0.78 if k % 2 == 0 else 0.62)),
-                    color="#93c5fd", fontproperties=FONT, fontsize=12,
-                    arrowprops=dict(arrowstyle="->", color="#60a5fa", lw=1.4))
+                    color=BLUE_TXT, fontproperties=FONT, fontsize=12, bbox=BB,
+                    arrowprops=dict(arrowstyle="->", color=BLUE_ARROW, lw=1.4))
     style(ax, f"{title_name} {year} 年前复权日 K · 高 {hi_r.high:.2f} → 收 {last_r.close:.2f}",
           f"数据：daily_qfq.csv（前复权）｜{hi_r.date:%Y-%m-%d} 高点 {hi_r.high:.2f} → {last_r.date:%Y-%m-%d} 收盘 {last_r.close:.2f}｜较区间高点 {dd:+.2%}")
     step = max(1, m // 10)
     ax.set_xticks(range(0, m, step))
     ax.set_xticklabels([d.loc[i, "date"].strftime("%Y-%m-%d") for i in range(0, m, step)], fontproperties=FONT, fontsize=9)
-    ax.set_ylabel("价格（元，前复权）", color="#9ca3af", fontproperties=FONT)
+    ax.set_ylabel("价格（元，前复权）", color=SUB, fontproperties=FONT)
     fig.tight_layout()
     p2 = out / f"kline_{code}_{year}.png"
     fig.savefig(p2, facecolor=BG, bbox_inches="tight")
